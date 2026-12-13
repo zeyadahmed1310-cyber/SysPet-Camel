@@ -1,9 +1,11 @@
-# AI Assistance Log – SysPet Camel
+# AI Use Log - SysPet Camel
 
 Record actual AI assistance honestly before submission.
 
-| Date | Task / Prompt | What was kept | What was changed | How it was tested |
+| Date | Task / prompt | What was kept | What was changed | How it was tested |
 |---|---|---|---|---|
-| 2026-12-11 | Integrate SysPet monitoring modules and create a Firefox dashboard using Bash. | Sensors, Brain, Sleep and Guard Dog modules, Bash-generated HTML, CSS and BusyBox HTTP server. | Dashboard styling, automatic refresh, installer, stop helper and smoke tests. | Bash syntax and module smoke tests passed. |
-| 2026-12-12 | Customize the SysPet dashboard with a camel mascot. | Existing Bash modules, monitoring logic and mood conditions. | Generated camel image, updated dashboard labels, image references and documentation. | All 12 Bash syntax checks and module smoke tests passed. |
-| 2026-12-13 | Improve system monitoring and fix errors. | Bash logic and monitoring architecture. | Improved temperature detection, network readings, security alerts and CPU history filtering. | Dashboard tested on Kali Linux and Firefox. GPU telemetry requires further validation. |
+| 2026-12-09 | Integrate the SysPet monitoring modules and create a Firefox dashboard while keeping application logic Bash-only | Bash Sensors, Brain, Sleep and Guard Dog modules; Bash-generated HTML dashboard; CSS-only presentation; local BusyBox HTTP server | Added a generated mascot asset, mood-dependent styling, Firefox auto-refresh, Ubuntu installer, stop helper and dashboard smoke tests | Bash syntax and module smoke tests passed; local HTTP page and PNG asset returned HTTP 200; stop helper shut down the local services. NVIDIA/AMD telemetry still requires validation on the target hardware. |
+| 2026-12-13 | Customize the SysPet Camel mascot while preserving existing monitoring behavior | Original Bash monitoring modules, thresholds, CSS mood effects, launch and stop scripts | Generated transparent camel image; updated dashboard asset references, labels, README and corresponding test; reset shell-script integrity snapshots after intentional edits | All 12 Bash syntax checks and module smoke tests passed; generated HTML references the camel asset. |
+| 2026-12-13 | Improve system monitoring and fix errors | Bash logic and monitoring architecture | Improved temperature detection, network readings, security alerts and CPU history filtering | Tested on Kali Linux and Firefox. GPU telemetry requires further validation. |
+
+SysPet Camel is adapted from the existing SysPet codebase.
