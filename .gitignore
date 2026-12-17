@@ -11,3 +11,6 @@ web/index.html
 /data/integrity.current
 /data/integrity.sha256
 /data/syspet.pids
+
+/web/report.html
+/web/.report.*
