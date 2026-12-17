@@ -44,5 +44,10 @@ guard_once() {
     printf 'status=%s\nlast_check=%s\nmessage=%s\n' "$status" "$(date '+%F %T')" "${warning:-No new security warning.}"
   } | write_atomic "$DATA/guard.env"
 }
-if [[ "${1:-}" == --once ]]; then guard_once; exit 0; fi
+if [[ "${1:-}" == --once ]]; then
+  guard_once
+  cat "$DATA/guard.env"
+  exit 0
+fi
+
 while true; do guard_once || log_event ERROR "Guard Dog failed"; sleep 15; done
