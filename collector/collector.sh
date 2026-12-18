@@ -157,17 +157,28 @@ sample_once() {
 
   local gpu_info
   gpu_info="$(gpu_sample)"
-  local guard brain sleeping mood
+  local guard brain sleeping mood old_mood gpu_temp
+  old_mood="$(read_value "$DATA/current.env" mood happy)"
+  gpu_temp="$(awk -F= '$1=="gpu_temperature"{print $2+0}' <<< "$gpu_info")"
   guard="$(read_value "$DATA/guard.env" status OK)"
   brain="$(read_value "$DATA/prediction.env" mood happy)"
   sleeping="$(read_value "$DATA/sleep.env" sleeping false)"
   mood=happy
   if [[ "$guard" == WARNING ]]; then mood=scared
   elif [[ "$temp" != N/A ]] && awk -v t="$temp" 'BEGIN{exit !(t>=80)}'; then mood=feverish
+  elif awk -v t="${gpu_temp:-0}" 'BEGIN{exit !(t>=85)}'; then mood=feverish
   elif (( disk_free < 10 )); then mood=hungry
   elif (( cpu >= 70 )) || awk -v l="$load" 'BEGIN{exit !(l>=2)}'; then mood=tired
   elif [[ "$brain" == worried ]]; then mood=worried
   elif [[ "$sleeping" == true ]]; then mood=sleeping
+  fi
+  # Threshold alerts: one line when the mood changes, not one line per sample.
+  if [[ "$mood" != "$old_mood" ]]; then
+    case "$mood" in
+      tired) append_alert "ALERT: CPU or load is above the limit (CPU ${cpu}%, load ${load})." tired;;
+      hungry) append_alert "ALERT: Free disk space is below the limit (${disk_free}% free)." hungry;;
+      feverish) append_alert "ALERT: Temperature is above the limit (CPU ${temp}, GPU ${gpu_temp} C)." feverish;;
+    esac
   fi
   {
     printf 'timestamp=%s\ncpu=%s%%\nram=%s%%\nram_used_gb=%s\nram_total_gb=%s\n' "$(date '+%F %T')" "$cpu" "$ram" "$ram_used" "$ram_total"
