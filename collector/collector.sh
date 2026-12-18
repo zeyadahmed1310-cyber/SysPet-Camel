@@ -4,17 +4,33 @@ ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 source "$ROOT/lib/common.sh"
 
 cpu_sample() {
-  local u n s i iw irq sirq st total idle old_total old_idle dt di pct=0
+  local u n s i iw irq sirq st
+  local total idle old_total old_idle dt di pct=0
+
   read -r _ u n s i iw irq sirq st _ < /proc/stat
-  total=$((u+n+s+i+iw+irq+sirq+st)); idle=$((i+iw))
+
+  total=$((u+n+s+i+iw+irq+sirq+st))
+  idle=$((i+iw))
+
   if [[ -r "$DATA/cpu.previous" ]]; then
     read -r old_total old_idle < "$DATA/cpu.previous" || true
-    if [[ "${old_total:-}" =~ ^[0-9]+$ ]] && (( total > old_total )); then
-      dt=$((total-old_total)); di=$((idle-old_idle))
-      (( di < 0 )) && di=0
-      pct=$((100*(dt-di)/dt))
+
+    if [[ "${old_total:-}" =~ ^[0-9]+$ &&
+          "${old_idle:-}" =~ ^[0-9]+$ ]] &&
+       (( total > old_total && idle >= old_idle )); then
+
+      dt=$((total-old_total))
+      di=$((idle-old_idle))
+
+      if (( dt > 0 && di <= dt )); then
+        pct=$((100*(dt-di)/dt))
+      fi
     fi
   fi
+
+  (( pct < 0 )) && pct=0
+  (( pct > 100 )) && pct=100
+
   printf '%s %s\n' "$total" "$idle" > "$DATA/cpu.previous"
   printf '%s' "$pct"
 }
