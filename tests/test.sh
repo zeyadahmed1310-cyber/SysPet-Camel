@@ -24,6 +24,7 @@ done
 grep -q '^epoch,timestamp,cpu,ram,disk_free,load,processes,temperature,gpu_vendor,gpu_util$' data/history.csv
 grep -q 'SysPet.*System Companion' web/index.html
 grep -q 'assets/syspet-camel.png' web/index.html
+grep -q 'class="ascii-face"' web/index.html
 if grep -qi '<script' web/index.html; then echo 'FAIL: browser JavaScript found.'; exit 1; fi
 # The project runtime is Bash-only: no non-shell source files or Python/JS/web runtimes.
 if find . -type f \( -name '*.py' -o -name '*.pyc' -o -name '*.js' \) | grep -q .; then
