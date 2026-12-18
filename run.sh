@@ -18,7 +18,7 @@ esac
 for cmd in awk sed grep ps df sha256sum find date sleep tail head wc sort diff ss busybox; do
   command -v "$cmd" >/dev/null 2>&1 || { echo "Missing command: $cmd. Run ./install.sh"; exit 1; }
 done
-busybox --list | grep -qx httpd || { echo 'This BusyBox build has no httpd applet. Run ./install.sh'; exit 1; }
+grep -qx httpd <<< "$(busybox --list)" || { echo 'This BusyBox build has no httpd applet. Run ./install.sh'; exit 1; }
 [[ -r /proc/stat && -r /proc/meminfo ]] || { echo 'Linux /proc metrics are unavailable.'; exit 1; }
 mkdir -p data logs web
 [[ -s data/history.csv ]] || printf 'epoch,timestamp,cpu,ram,disk_free,load,processes,temperature,gpu_vendor,gpu_util\n' > data/history.csv
