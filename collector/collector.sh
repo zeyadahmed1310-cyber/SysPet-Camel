@@ -4,17 +4,33 @@ ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 source "$ROOT/lib/common.sh"
 
 cpu_sample() {
-  local u n s i iw irq sirq st total idle old_total old_idle dt di pct=0
+  local u n s i iw irq sirq st
+  local total idle old_total old_idle dt di pct=0
+
   read -r _ u n s i iw irq sirq st _ < /proc/stat
-  total=$((u+n+s+i+iw+irq+sirq+st)); idle=$((i+iw))
+
+  total=$((u+n+s+i+iw+irq+sirq+st))
+  idle=$((i+iw))
+
   if [[ -r "$DATA/cpu.previous" ]]; then
     read -r old_total old_idle < "$DATA/cpu.previous" || true
-    if [[ "${old_total:-}" =~ ^[0-9]+$ ]] && (( total > old_total )); then
-      dt=$((total-old_total)); di=$((idle-old_idle))
-      (( di < 0 )) && di=0
-      pct=$((100*(dt-di)/dt))
+
+    if [[ "${old_total:-}" =~ ^[0-9]+$ &&
+          "${old_idle:-}" =~ ^[0-9]+$ ]] &&
+       (( total > old_total && idle >= old_idle )); then
+
+      dt=$((total-old_total))
+      di=$((idle-old_idle))
+
+      if (( dt > 0 && di <= dt )); then
+        pct=$((100*(dt-di)/dt))
+      fi
     fi
   fi
+
+  (( pct < 0 )) && pct=0
+  (( pct > 100 )) && pct=100
+
   printf '%s %s\n' "$total" "$idle" > "$DATA/cpu.previous"
   printf '%s' "$pct"
 }
@@ -157,17 +173,28 @@ sample_once() {
 
   local gpu_info
   gpu_info="$(gpu_sample)"
-  local guard brain sleeping mood
+  local guard brain sleeping mood old_mood gpu_temp
+  old_mood="$(read_value "$DATA/current.env" mood happy)"
+  gpu_temp="$(awk -F= '$1=="gpu_temperature"{print $2+0}' <<< "$gpu_info")"
   guard="$(read_value "$DATA/guard.env" status OK)"
   brain="$(read_value "$DATA/prediction.env" mood happy)"
   sleeping="$(read_value "$DATA/sleep.env" sleeping false)"
   mood=happy
   if [[ "$guard" == WARNING ]]; then mood=scared
   elif [[ "$temp" != N/A ]] && awk -v t="$temp" 'BEGIN{exit !(t>=80)}'; then mood=feverish
+  elif awk -v t="${gpu_temp:-0}" 'BEGIN{exit !(t>=85)}'; then mood=feverish
   elif (( disk_free < 10 )); then mood=hungry
   elif (( cpu >= 70 )) || awk -v l="$load" 'BEGIN{exit !(l>=2)}'; then mood=tired
   elif [[ "$brain" == worried ]]; then mood=worried
   elif [[ "$sleeping" == true ]]; then mood=sleeping
+  fi
+  # Threshold alerts: one line when the mood changes, not one line per sample.
+  if [[ "$mood" != "$old_mood" ]]; then
+    case "$mood" in
+      tired) append_alert "ALERT: CPU or load is above the limit (CPU ${cpu}%, load ${load})." tired;;
+      hungry) append_alert "ALERT: Free disk space is below the limit (${disk_free}% free)." hungry;;
+      feverish) append_alert "ALERT: Temperature is above the limit (CPU ${temp}, GPU ${gpu_temp} C)." feverish;;
+    esac
   fi
   {
     printf 'timestamp=%s\ncpu=%s%%\nram=%s%%\nram_used_gb=%s\nram_total_gb=%s\n' "$(date '+%F %T')" "$cpu" "$ram" "$ram_used" "$ram_total"
