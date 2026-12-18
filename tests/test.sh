@@ -18,6 +18,8 @@ for f in data/current.env data/history.csv data/prediction.env data/sleep.env da
   [[ -s "$f" ]] || { echo "FAIL missing/empty output: $f"; exit 1; }
   echo "PASS output: $f"
 done
+./report.sh
+grep -q 'Last Hour Report' web/report.html && echo 'PASS output: web/report.html'
 for key in cpu ram disk_free gpu_name gpu_vendor gpu_util gpu_temperature gpu_memory_used gpu_memory_total mood; do
   grep -q "^${key}=" data/current.env || { echo "FAIL missing field: $key"; exit 1; }
 done
