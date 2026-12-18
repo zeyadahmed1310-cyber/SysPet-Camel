@@ -29,9 +29,15 @@ guard_once() {
 
   local authlog=""
   for file in /var/log/auth.log /var/log/secure; do [[ -r "$file" ]] && { authlog="$file"; break; }; done
-  if [[ -n "$authlog" ]] && tail -n 150 "$authlog" 2>/dev/null | grep -qiE 'failed password|authentication failure'; then
-    [[ -n "$warning" ]] || warning="Failed login activity found in readable authentication log."
+  # Count failed logins and warn only when the number grows. Without auth.log, ask journalctl.
+  local fails old_fails=0 pattern='failed password|authentication failure'
+  if [[ -n "$authlog" ]]; then fails="$(grep -ciE "$pattern" "$authlog" 2>/dev/null || true)"
+  else fails="$(journalctl -q --facility=auth,authpriv --since today 2>/dev/null | grep -ciE "$pattern" || true)"; fi
+  if [[ -f "$DATA/failed_logins.baseline" ]]; then
+    old_fails="$(cat "$DATA/failed_logins.baseline")"
+    (( ${fails:-0} <= ${old_fails:-0} )) || [[ -n "$warning" ]] || warning="New failed login attempt found in the authentication log."
   fi
+  printf '%s\n' "${fails:-0}" > "$DATA/failed_logins.baseline"
   local hot
   hot="$(ps -eo pcpu,comm --no-headers 2>/dev/null | awk '$1+0>=98 && $2!="ps"{print $2 " (" $1 "%)"; exit}')"
   [[ -z "$hot" || -n "$warning" ]] || warning="A process is using at least 98% CPU: $hot"
