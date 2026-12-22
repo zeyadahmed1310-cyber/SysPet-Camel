@@ -1,46 +1,40 @@
 #!/usr/bin/env bash
-# Shared helpers. All application logic is Bash + standard Linux command-line tools.
-set -o pipefail
-ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
+# Shared settings and helpers. Every module loads this file with "source".
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DATA="$ROOT/data"
-LOGS="$ROOT/logs"
-mkdir -p "$DATA" "$LOGS"
+mkdir -p "$DATA" "$ROOT/logs"
 
+# log_event LEVEL TEXT: add a line to logs/syspet.log
 log_event() {
-  printf '[%s] [%s] %s\n' "$(date '+%F %T')" "${1:-INFO}" "${2:-}" >> "$LOGS/syspet.log"
+  echo "[$(date '+%F %T')] [$1] $2" >> "$ROOT/logs/syspet.log"
 }
+
+# read_value FILE KEY DEFAULT: print the value of the line KEY=value in FILE, or DEFAULT
 read_value() {
-  local file="$1" key="$2" fallback="${3:-N/A}" value=""
-  if [[ -r "$file" ]]; then
-    value="$(awk -F= -v k="$key" '$1==k {sub(/^[^=]*=/, ""); print; exit}' "$file" 2>/dev/null)"
-  fi
-  printf '%s' "${value:-$fallback}"
+  local value
+  value="$(grep -m 1 "^$2=" "$1" 2>/dev/null | cut -d= -f2-)" || true
+  echo "${value:-${3:-N/A}}"
 }
+
+# write_atomic FILE: write FILE.tmp, then rename it (nobody reads a half-written file)
 write_atomic() {
-  local target="$1" tmp="${1}.tmp.$$"
-  cat > "$tmp"
-  mv -f -- "$tmp" "$target"
+  cat > "$1.tmp"
+  mv -f "$1.tmp" "$1"
 }
-is_number() { [[ "${1:-}" =~ ^[0-9]+([.][0-9]+)?$ ]]; }
-trim() { sed 's/^[[:space:]]*//;s/[[:space:]]*$//'; }
+
+# is_number VALUE: true for numbers like 12 or 0.5
+is_number() {
+  [[ "$1" =~ ^[0-9]+([.][0-9]+)?$ ]]
+}
+
+# ge A B: true if A >= B (awk can compare decimals like 0.5, Bash cannot)
+ge() {
+  awk -v a="$1" -v b="$2" 'BEGIN { exit !(a + 0 >= b + 0) }'
+}
+
+# append_alert TEXT: add TEXT with the time to data/alerts.log (not twice in a row)
 append_alert() {
-  local message="$1" key="$2" last_key=""
-  [[ -f "$DATA/alerts.log" ]] && last_key="$(tail -n 1 "$DATA/alerts.log" | sed 's/^[^]]*] //')"
-  if [[ "$last_key" != "$message" ]]; then
-    printf '[%s] %s\n' "$(date '+%F %T')" "$message" >> "$DATA/alerts.log"
+  if [[ "$(tail -n 1 "$DATA/alerts.log" 2>/dev/null | cut -d' ' -f3-)" != "$1" ]]; then
+    echo "[$(date '+%F %T')] $1" >> "$DATA/alerts.log"
   fi
-  # Keep recent alerts bounded.
-  if [[ -f "$DATA/alerts.log" ]] && (( $(wc -l < "$DATA/alerts.log") > 500 )); then
-    tail -n 500 "$DATA/alerts.log" > "$DATA/alerts.log.tmp" && mv "$DATA/alerts.log.tmp" "$DATA/alerts.log"
-  fi
-}
-read_first_number() {
-  local f
-  for f in "$@"; do
-    [[ -r "$f" ]] || continue
-    local v
-    v="$(cat "$f" 2>/dev/null || true)"
-    if is_number "$v"; then printf '%s' "$v"; return 0; fi
-  done
-  return 1
 }

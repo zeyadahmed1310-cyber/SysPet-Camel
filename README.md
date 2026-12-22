@@ -34,12 +34,12 @@ TODO(team): these seven are the sample faces from the project PDF. Replace them 
 - Firefox dashboard at `http://127.0.0.1:8765`
 - A realistic camel image whose mood lighting/tint changes with the current mood
 - Seven moods: Happy, Tired, Hungry, Feverish, Scared, Worried, Sleeping
-- Sensors: CPU, RAM, disk, load, process count, network counters, available temperature
-- GPU detection for NVIDIA, AMD and Intel, with telemetry when exposed by the installed driver/kernel
+- Sensors: CPU, RAM, disk, load, process count (our extra metric), network counters, CPU temperature from `sensors`
+- NVIDIA GPU name, use, temperature and memory when `nvidia-smi` is installed (otherwise N/A)
 - Brain: CPU average/peak/trend over the last 30 minutes, with a heuristic 30-minute warning horizon
 - Sleep: idle detection (CPU <10%, load <0.5 for 180 seconds). Change the limits with `SYSPET_SLEEP_CPU_MAX`, `SYSPET_SLEEP_LOAD_MAX` and `SYSPET_SLEEP_SECONDS`. Falling asleep and waking up are written to `logs/syspet.log`.
-- Guard Dog: shell-file integrity changes, listening-port changes, new failed logins (`auth.log` or `journalctl`), high-CPU process checks (excluding the sampling command ps)
-- CSV history and alert logs: threshold alerts (CPU/load, disk, temperature) and Guard Dog warnings
+- Guard Dog: shell-file integrity changes, listening-port changes, failed logins of the last 20 seconds from the system journal (`journalctl`)
+- CSV history and alert logs: threshold alerts (CPU/load, disk, temperature or process count) and Guard Dog warnings
 - Last Hour Report: an HTML page with averages, peak CPU and a table of samples
 
 ## Run on Kali Linux (or Ubuntu)
@@ -50,7 +50,7 @@ TODO(team): these seven are the sample faces from the project PDF. Replace them 
 4. Install dependencies once:
 
 ```bash
-chmod +x install.sh run.sh stop.sh report.sh tests/test.sh gpu-diagnose.sh
+chmod +x install.sh run.sh stop.sh report.sh tests/test.sh
 ./install.sh
 ```
 
@@ -61,16 +61,15 @@ chmod +x install.sh run.sh stop.sh report.sh tests/test.sh gpu-diagnose.sh
 ./run.sh
 ```
 
-SysPet starts its Bash modules, starts a local BusyBox HTTP server, and opens Firefox at `http://127.0.0.1:8765`.
+`run.sh` repeats every Bash module in the background with one small function, `every SECONDS SCRIPT`: Collector and Sleep every 5 seconds, Brain every 10, Guard Dog every 15 and the dashboard every 2. It also starts a local BusyBox HTTP server and opens Firefox at `http://127.0.0.1:8765`.
 
 **Stop:** press `Ctrl+C` in the terminal running SysPet. You can also run `./stop.sh` from another terminal.
 
 ## Useful commands
 
 ```bash
-./run.sh --once        # collect one sample, run each module once, generate dashboard HTML
-./run.sh --no-browser   # start services without trying to launch Firefox
-./gpu-diagnose.sh       # diagnose GPU and available temperature telemetry
+./run.sh --once        # run each module one time: prints the Brain prediction and the Guard Dog status, writes the dashboard
+SYSPET_SAMPLE_SECONDS=10 ./run.sh   # one Collector sample every 10 seconds instead of 5
 ./tests/test.sh         # syntax and smoke tests
 ./stop.sh               # send stop signals using the PID file
 ./report.sh             # create web/report.html from the last hour of history
@@ -86,47 +85,32 @@ The Bash dashboard renderer (`face/render_dashboard.sh`) reads module state file
 
 The page and stylesheet are presentation assets only. All system logic remains in Bash.
 
-## GPU support
+## GPU and temperature
 
-### NVIDIA
+The collector reads the NVIDIA GPU (name, use, temperature, memory) with `nvidia-smi`. Without `nvidia-smi` the GPU values are `N/A`.
 
-The collector uses `nvidia-smi` to query GPU name, utilization, temperature, VRAM used, and VRAM total. Live values require a compatible NVIDIA driver and working `nvidia-smi`.
-
-### AMD
-
-The collector checks DRM PCI vendor ID `0x1002` and reads available `gpu_busy_percent`, `mem_info_vram_used`, `mem_info_vram_total`, and associated hwmon temperature files. Availability depends on the AMD driver, GPU, Linux kernel, and permissions. Unavailable fields remain `N/A`.
-
-### Virtual machines
-
-VMware/VirtualBox may expose only a virtual display adapter. 3D acceleration does not guarantee access to the host GPU's telemetry. For actual NVIDIA/AMD metrics, run Ubuntu on the host or configure supported GPU passthrough.
-
-Run `./gpu-diagnose.sh` and inspect `data/current.env` to see the detected adapter and source.
+CPU temperature comes from the `sensors` command (lm-sensors). A VM usually has no sensor, so the value is `N/A`. No readings are invented. In a VM the camel becomes Feverish from our extra metric instead: 400 or more processes.
 
 ## Project structure
 
-- `collector/collector.sh` — hardware sampling and GPU detection
+- `collector/collector.sh` — reads CPU, RAM, disk, load, network, temperature and NVIDIA GPU
 - `brain/brain.sh` — CPU trend and prediction
 - `sleep/sleep.sh` — idle/sleep detection
 - `guard/guard.sh` — local security checks
 - `face/render_dashboard.sh` — Bash-generated Firefox dashboard
-- `face/dashboard_loop.sh` — refreshes generated dashboard HTML
 - `web/index.html` — generated page (created/updated at runtime)
 - `web/style.css` — dashboard presentation only
 - `web/assets/syspet-camel.png` — generated pet image
-- `run.sh` — launches all modules and the local web server
+- `run.sh` — repeats all modules and starts the local web server
 - `stop.sh` — stop helper
 - `data/history.csv` — sensor history
 - `report.sh` — creates the Last Hour Report
 - `web/report.html` — generated report (created by `report.sh`)
 - `data/alerts.log` — threshold alerts and security warnings
 
-### Intel and CPU temperature
-
-Intel model detection uses DRM sysfs and PCI information when available. GPU utilization, GPU temperature and VRAM remain N/A if the driver does not export suitable counters. CPU temperature uses CPU-specific hwmon/thermal sensors, with an optional lm-sensors fallback. No readings are invented. A VM may not expose sensors at all. For an optional Windows host GPU CSV bridge, set `SYSPET_GPU_BRIDGE` explicitly to the CSV path.
-
 ## Notes
 
 - Dashboard server binds to `127.0.0.1` only; it is not exposed to the LAN.
-- Some process/port/auth-log checks require permissions and may be limited when not run as root. Do not run the whole project with `sudo` unless you understand the implications.
+- The failed-login check reads the system journal. Your user must be in the `adm` group (check with `id`; Kali usually adds the first user). If it is missing: `sudo usermod -aG adm $USER`, then log out and log in. Do not run the whole project with `sudo`.
 - The mood thresholds are starter values for a course project. Validate them using your own stress diary and hardware.
 - Guard Dog creates a baseline for project shell scripts on its first run. If you intentionally edit a shell script later, the next check may report a baseline change.

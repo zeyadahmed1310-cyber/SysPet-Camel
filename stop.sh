@@ -1,14 +1,9 @@
 #!/usr/bin/env bash
-set -Eeuo pipefail
-ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-PIDS_FILE="$ROOT/data/syspet.pids"
-if [[ ! -f "$PIDS_FILE" ]]; then
-  echo 'No SysPet PID file found. If started in another terminal, press Ctrl+C there.'
-  exit 0
+# Stop SysPet that was started with ./run.sh in another terminal.
+cd "$(dirname "$0")" || exit 1
+if [[ -f data/syspet.pids ]]; then
+  xargs kill < data/syspet.pids 2>/dev/null
+  echo "Stop signal sent to SysPet services."
+else
+  echo "SysPet is not running (no data/syspet.pids file)."
 fi
-while read -r pid; do
-  [[ "$pid" =~ ^[0-9]+$ ]] || continue
-  kill "$pid" 2>/dev/null || true
-done < "$PIDS_FILE"
-rm -f "$PIDS_FILE"
-echo 'Stop signal sent to SysPet services.'

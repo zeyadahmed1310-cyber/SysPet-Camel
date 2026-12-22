@@ -1,38 +1,38 @@
 #!/usr/bin/env bash
+# Project tests: script syntax, one run of every module, the output files and the "Bash only" rules.
 set -Eeuo pipefail
-ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
-cd "$ROOT"
-fail=0
-while IFS= read -r -d '' f; do
-  if bash -n "$f"; then printf 'PASS syntax: %s\n' "${f#./}"; else printf 'FAIL syntax: %s\n' "${f#./}"; fail=1; fi
-done < <(find . -type f -name '*.sh' -print0)
-(( fail == 0 )) || exit 1
+cd "$(dirname "$0")/.."
 
-mkdir -p data logs
-bash collector/collector.sh --once
-bash brain/brain.sh --once
-bash sleep/sleep.sh --once
-bash guard/guard.sh --once
-bash face/render_dashboard.sh
-for f in data/current.env data/history.csv data/prediction.env data/sleep.env data/guard.env web/index.html; do
-  [[ -s "$f" ]] || { echo "FAIL missing/empty output: $f"; exit 1; }
-  echo "PASS output: $f"
+# fail TEXT: print what is wrong and stop the tests
+fail() {
+  echo "FAIL: $1"
+  exit 1
+}
+
+for f in *.sh */*.sh; do
+  bash -n "$f" || fail "syntax error in $f"
 done
+echo "PASS syntax: every .sh file"
+
+./run.sh --once > /dev/null
 ./report.sh
-grep -q 'Last Hour Report' web/report.html && echo 'PASS output: web/report.html'
-for key in cpu ram disk_free gpu_name gpu_vendor gpu_util gpu_temperature gpu_memory_used gpu_memory_total mood; do
-  grep -q "^${key}=" data/current.env || { echo "FAIL missing field: $key"; exit 1; }
+for f in data/current.env data/history.csv data/prediction.env data/sleep.env data/guard.env web/index.html web/report.html; do
+  [[ -s "$f" ]] || fail "missing or empty output: $f"
 done
-grep -q '^epoch,timestamp,cpu,ram,disk_free,load,processes,temperature,gpu_vendor,gpu_util$' data/history.csv
-grep -q 'SysPet.*System Companion' web/index.html
-grep -q 'assets/syspet-camel.png' web/index.html
-grep -q 'class="ascii-face"' web/index.html
-if grep -qi '<script' web/index.html; then echo 'FAIL: browser JavaScript found.'; exit 1; fi
-# The project runtime is Bash-only: no non-shell source files or Python/JS/web runtimes.
-if find . -type f \( -name '*.py' -o -name '*.pyc' -o -name '*.js' \) | grep -q .; then
-  echo "FAIL: forbidden runtime/source file found."; exit 1
-fi
-if grep -RniE 'python(3)?|node(js)?|php|docker|javascript' --include='*.sh' --exclude='test.sh' .; then
-  echo "FAIL: non-Bash runtime reference found in shell scripts."; exit 1
-fi
+echo "PASS output: every module wrote its file"
+
+for key in cpu ram disk_free gpu_name gpu_vendor gpu_util gpu_temperature gpu_memory_used gpu_memory_total mood; do
+  grep -q "^$key=" data/current.env || fail "missing field in current.env: $key"
+done
+grep -qx 'epoch,timestamp,cpu,ram,disk_free,load,processes,temperature,gpu_vendor,gpu_util' data/history.csv || fail "history.csv header"
+grep -q 'Last Hour Report' web/report.html || fail "report title"
+grep -q 'SysPet.*System Companion' web/index.html || fail "dashboard title"
+grep -q 'assets/syspet-camel.png' web/index.html || fail "camel picture"
+grep -q 'class="ascii-face"' web/index.html || fail "ASCII face"
+echo "PASS output: data formats, report and dashboard"
+
+# Bash only: no browser JavaScript, no Python/JS files, no other runtimes in the scripts
+grep -qi '<script' web/index.html && fail "browser JavaScript found"
+[[ -n "$(find . -name '*.py' -o -name '*.pyc' -o -name '*.js')" ]] && fail "Python or JavaScript file found"
+grep -RliE 'python(3)?|node(js)?|php|docker|javascript' --include='*.sh' --exclude='test.sh' . && fail "non-Bash runtime in a script"
 echo "PASS: Bash syntax, module smoke tests, Firefox HTML generation, snapshot/history schemas, and no-JavaScript audit."
