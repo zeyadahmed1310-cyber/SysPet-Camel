@@ -8,4 +8,3 @@ Record actual AI assistance honestly before submission.
 | 2026-12-12 | Customize the SysPet Camel mascot while preserving existing monitoring behavior | Original Bash monitoring modules, thresholds, CSS mood effects, launch and stop scripts | Generated transparent camel image; updated dashboard asset references, labels, README and corresponding test; reset shell-script integrity snapshots after intentional edits | All 12 Bash syntax checks and module smoke tests passed; generated HTML references the camel asset. |
 | 2026-12-13 | Improve system monitoring and fix errors | Bash logic and monitoring architecture | Improved temperature detection, network readings, security alerts and CPU history filtering | Tested on Kali Linux and Firefox. GPU telemetry requires further validation. |
 
-SysPet Camel is adapted from the existing SysPet codebase.
